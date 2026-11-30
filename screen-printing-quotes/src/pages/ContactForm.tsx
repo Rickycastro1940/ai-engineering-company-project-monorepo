@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   buildQuoteRequest,
   emptyContact,
@@ -20,10 +20,13 @@ export function ContactForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof ContactDraft, string>>>({});
   const [ready, setReady] = useState("");
   const [notice, setNotice] = useState("");
+  const requestText = useRef<HTMLPreElement>(null);
 
   function update(key: keyof ContactDraft, value: string) {
     setDraft((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    setReady("");
+    setNotice("");
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -43,7 +46,17 @@ export function ContactForm() {
       await navigator.clipboard.writeText(ready);
       setNotice("Quote request copied.");
     } catch {
-      setNotice("Request selected. Use your device's copy command.");
+      const node = requestText.current;
+      const selection = window.getSelection();
+      if (node && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        setNotice("Could not copy automatically. The request is selected so you can copy it.");
+        return;
+      }
+      setNotice("Could not copy automatically. Select the request text and copy it.");
     }
   }
 
@@ -84,7 +97,7 @@ export function ContactForm() {
       {ready ? (
         <div className="quote-result">
           <p>Your email app sends this. Nothing is stored on this site.</p>
-          <pre>{ready}</pre>
+          <pre ref={requestText}>{ready}</pre>
           <div className="result-actions">
             <a href={mailtoHref(ready)}>Open email draft</a>
             <button type="button" onClick={() => void copyRequest()}>
